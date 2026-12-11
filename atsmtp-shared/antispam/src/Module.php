@@ -12,7 +12,7 @@ class Module {
 	/** Contract version checked by the AT SMTP plugin. */
 	const API = 1;
 
-	const VERSION = '1.2.0';
+	const VERSION = '1.3.0';
 
 	const FIELD_HP    = 'atsmtp_hp';
 	const FIELD_TOKEN = 'atsmtp_t';
@@ -241,6 +241,7 @@ class Module {
 			'no_interaction'  => 'Нет действий пользователя на странице',
 			'ip_blacklist'    => 'IP в чёрном списке',
 			'email_blacklist' => 'Email в чёрном списке',
+			'phone_blacklist' => 'Телефон в чёрном списке',
 			'bbcode'          => 'BBCode-ссылки в тексте',
 			'links'           => 'Слишком много ссылок',
 			'stopword'        => 'Стоп-слово',

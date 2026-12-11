@@ -191,6 +191,11 @@ class Checker {
 			return array( 'email_blacklist', $listed );
 		}
 
+		$phone = $this->listed_phone( $text );
+		if ( '' !== $phone ) {
+			return array( 'phone_blacklist', $phone );
+		}
+
 		$content = $this->check_content( $text );
 		if ( $content ) {
 			return $content;
@@ -283,6 +288,74 @@ class Checker {
 			}
 		}
 		return '';
+	}
+
+	/**
+	 * Match phone numbers from the form against blacklist-phone.txt.
+	 * List entries are stored as +79807297156. Formatting (spaces, dashes, parentheses) is ignored.
+	 * For Russian numbers, a leading 8 and +7 are treated as the same number.
+	 *
+	 * @param string $text Visitor text.
+	 * @return string Matched list entry or empty string.
+	 */
+	private function listed_phone( $text ) {
+		$list = $this->read_list( 'blacklist-phone' );
+		if ( ! $list || ! preg_match_all( '/\+?\d[\d\s\x{00A0}().\-\x{2010}-\x{2015}\/]{5,}\d/u', $text, $m ) ) {
+			return '';
+		}
+		$blocked = array();
+		foreach ( $list as $entry ) {
+			$norm = self::normalize_phone( $entry );
+			if ( '' !== $norm ) {
+				$blocked[] = array( $norm, $entry );
+			}
+		}
+		if ( ! $blocked ) {
+			return '';
+		}
+		foreach ( $m[0] as $raw ) {
+			$norm = self::normalize_phone( $raw );
+			if ( '' === $norm ) {
+				continue;
+			}
+			foreach ( $blocked as $item ) {
+				if ( self::phones_match( $norm, $item[0] ) ) {
+					return $item[1];
+				}
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Digits only. Russian 11-digit numbers starting with 8 become 7XXXXXXXXXX.
+	 *
+	 * @param string $value Phone text.
+	 * @return string
+	 */
+	private static function normalize_phone( $value ) {
+		$digits = preg_replace( '/\D+/', '', (string) $value );
+		if ( ! is_string( $digits ) || strlen( $digits ) < 7 ) {
+			return '';
+		}
+		if ( 11 === strlen( $digits ) && '8' === $digits[0] ) {
+			$digits = '7' . substr( $digits, 1 );
+		}
+		return $digits;
+	}
+
+	/**
+	 * @param string $submitted Normalized submitted number.
+	 * @param string $listed    Normalized list entry.
+	 * @return bool
+	 */
+	private static function phones_match( $submitted, $listed ) {
+		if ( $submitted === $listed ) {
+			return true;
+		}
+		$short = strlen( $submitted ) < strlen( $listed ) ? $submitted : $listed;
+		$long  = strlen( $submitted ) < strlen( $listed ) ? $listed : $submitted;
+		return strlen( $short ) >= 10 && substr( $long, -strlen( $short ) ) === $short;
 	}
 
 	/**

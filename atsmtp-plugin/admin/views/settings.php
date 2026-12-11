@@ -332,7 +332,7 @@ $atsmtp_yes_no = static function ( $value ) {
 						<td><?php esc_html_e( 'Общий модуль антиспама', 'at-smtp' ); ?></td>
 						<td>
 							<a href="<?php echo esc_url( $updates['remote']['shared'] ); ?>">atsmtp-shared.zip</a>
-							<p class="description"><?php esc_html_e( 'Обновляется вручную один раз для всех сайтов: распакуйте архив в общий каталог поверх папки antispam/. Свои списки храните в lists/ рядом с файлом настроек — они не затрагиваются.', 'at-smtp' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Обновляется вручную один раз для всех сайтов: распакуйте архив в общий каталог поверх папки antispam/. Свои списки, включая blacklist-phone.txt, храните в lists/ рядом с файлом настроек — они не затрагиваются.', 'at-smtp' ); ?></p>
 						</td>
 					</tr>
 				<?php endif; ?>

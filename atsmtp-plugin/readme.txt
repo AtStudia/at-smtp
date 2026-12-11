@@ -4,7 +4,7 @@ Tags: smtp, mail, wp_mail, phpmailer, antispam
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 
 Вся почта сайта отправляется через SMTP по единому файлу настроек, который лежит вне папки сайта и общий для всех сайтов хостинга. Общая для всех сайтов защита форм от спама.
@@ -39,7 +39,7 @@ License: GPLv2 or later
 
     /home/user/atsmtp-shared/config.php   — общий файл настроек (секция antispam)
     /home/user/atsmtp-shared/antispam/    — модуль проверки и списки по умолчанию (заменяется при обновлении)
-    /home/user/atsmtp-shared/lists/       — свои списки: stopwords.txt, blacklist-ip.txt, blacklist-email.txt
+    /home/user/atsmtp-shared/lists/       — свои списки: stopwords.txt, blacklist-ip.txt, blacklist-email.txt, blacklist-phone.txt
     /home/user/atsmtp-shared/data/        — общий журнал и счётчики (нужно право записи для всех сайтов)
 
 Защищаются: Elementor Pro, Contact Form 7, WPForms, Quiz And Survey Master, комментарии и отзывы WooCommerce,
@@ -47,7 +47,7 @@ License: GPLv2 or later
 Оформление заказа, вход, восстановление пароля, письма cron и залогиненных пользователей не проверяются.
 
 Проверки: скрытое поле-ловушка, метка формы (JavaScript, время заполнения, действия пользователя),
-чёрные списки IP и email, ссылки и BBCode, стоп-слова, текст без кириллицы (по желанию), лимит отправок с IP.
+чёрные списки IP, email и телефонов, ссылки и BBCode, стоп-слова, текст без кириллицы (по желанию), лимит отправок с IP.
 По желанию — невидимая Yandex SmartCaptcha.
 
 Режимы: log — спам только записывается в журнал; block — блокируется. Начните с log и проверьте журнал
@@ -78,6 +78,10 @@ License: GPLv2 or later
 GitHub Actions соберёт архивы и опубликует релиз.
 
 == Changelog ==
+
+= 1.5.0 =
+* Чёрный список телефонов: lists/blacklist-phone.txt, номера в виде +79807297156.
+  В формах блокируются варианты с пробелами, дефисами и скобками.
 
 = 1.4.0 =
 * В общем файле настроек: file_log (запись spam-ГГГГ-ММ.log) и log_max (лимит журнала в базе сайта, по умолчанию 200).
