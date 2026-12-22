@@ -12,4 +12,5 @@ delete_option( 'atsmtp_last_error' );
 delete_option( 'atsmtp_antispam_site' );
 delete_option( 'atsmtp_antispam_error' );
 delete_option( 'atsmtp_spam_log' );
+delete_option( 'atsmtp_submissions' );
 delete_site_transient( 'atsmtp_github_release' );

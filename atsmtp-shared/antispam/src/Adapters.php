@@ -36,6 +36,7 @@ class Adapters {
 		add_filter( 'woocommerce_process_registration_errors', array( $this, 'woo_register' ), 10, 4 );
 		add_filter( 'registration_errors', array( $this, 'wp_register' ), 10, 3 );
 		add_filter( 'pre_wp_mail', array( $this, 'mail' ), 10, 2 );
+		add_filter( 'wp_mail', array( $this, 'mark' ), 999 );
 	}
 
 	/**
@@ -177,5 +178,33 @@ class Adapters {
 		}
 		// Pretend success so the bot gets no signal; the reason is in the log.
 		return $this->blocked( 'other' ) ? true : $return;
+	}
+
+	/**
+	 * Prefix the subject of a suspicious submission's email. Emails to the visitor are left as is.
+	 * Runs before pre_wp_mail, so forms without an adapter are checked here first.
+	 *
+	 * @param array<string, mixed> $atts wp_mail() arguments.
+	 * @return array<string, mixed>
+	 */
+	public function mark( $atts ) {
+		if ( ! is_array( $atts ) || ( ! $this->checker->checked() && ! $this->checker->has_marker( $_POST ) ) ) {
+			return $atts;
+		}
+		$verdict = $this->checker->check( 'other', $_POST );
+		if ( ! $verdict['suspect'] || $verdict['block'] ) {
+			return $atts;
+		}
+
+		$to = isset( $atts['to'] ) ? $atts['to'] : '';
+		$to = is_array( $to ) ? implode( ',', $to ) : (string) $to;
+		if ( preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $to, $m )
+			&& array_intersect( array_map( 'strtolower', $m[0] ), $this->checker->visitor_emails() )
+		) {
+			return $atts;
+		}
+
+		$atts['subject'] = $this->checker->suspect()->subject( $verdict['suspect'], isset( $atts['subject'] ) ? (string) $atts['subject'] : '' );
+		return $atts;
 	}
 }

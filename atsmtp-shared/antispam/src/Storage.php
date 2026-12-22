@@ -1,6 +1,7 @@
 <?php
 /**
- * Rate-limit counters and spam log: shared data/ directory when writable, otherwise the site's database.
+ * Rate-limit counters, submission journal and spam log: shared data/ directory when writable,
+ * otherwise the site's database.
  */
 
 namespace AtSmtp\Antispam;
@@ -10,6 +11,8 @@ defined( 'ABSPATH' ) || exit;
 class Storage {
 
 	const LOG_OPTION = 'atsmtp_spam_log';
+
+	const SUBMISSIONS_OPTION = 'atsmtp_submissions';
 
 	/** @var string */
 	private $dir;
@@ -152,6 +155,70 @@ class Storage {
 		$times[] = $now;
 		set_transient( $name, $times, $window );
 		return count( $times );
+	}
+
+	/**
+	 * Append a submission to the journal and return earlier submissions within $keep seconds.
+	 * Shared by all sites through data/submissions.json, otherwise per site.
+	 *
+	 * @param array<string, mixed> $entry Submission: t (time), h (host), i (IP hash), p (phone hashes).
+	 * @param int                  $keep  Seconds to keep.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function submissions( array $entry, $keep ) {
+		if ( $this->is_shared() ) {
+			$history = $this->submissions_shared( $entry, $keep );
+			if ( null !== $history ) {
+				return $history;
+			}
+		}
+		$history = self::prune( get_option( self::SUBMISSIONS_OPTION, array() ), $entry['t'] - $keep );
+		update_option( self::SUBMISSIONS_OPTION, array_merge( $history, array( $entry ) ), false );
+		return $history;
+	}
+
+	/**
+	 * @param array<string, mixed> $entry Submission.
+	 * @param int                  $keep  Seconds to keep.
+	 * @return array<int, array<string, mixed>>|null Null when the file cannot be used.
+	 */
+	private function submissions_shared( array $entry, $keep ) {
+		// phpcs:disable WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+		$file = $this->dir . '/submissions.json';
+		$fh   = @fopen( $file, 'c+' );
+		if ( ! $fh ) {
+			return null;
+		}
+		if ( ! flock( $fh, LOCK_EX ) ) {
+			fclose( $fh );
+			return null;
+		}
+		$history = self::prune( json_decode( (string) stream_get_contents( $fh ), true ), $entry['t'] - $keep );
+
+		ftruncate( $fh, 0 );
+		rewind( $fh );
+		fwrite( $fh, (string) wp_json_encode( array_merge( $history, array( $entry ) ) ) );
+		fflush( $fh );
+		flock( $fh, LOCK_UN );
+		fclose( $fh );
+		@chmod( $file, 0664 );
+		// phpcs:enable
+		return $history;
+	}
+
+	/**
+	 * @param mixed $history Stored submissions.
+	 * @param int   $from    Oldest time to keep.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function prune( $history, $from ) {
+		$out = array();
+		foreach ( is_array( $history ) ? $history : array() as $item ) {
+			if ( is_array( $item ) && isset( $item['t'], $item['h'], $item['i'], $item['p'] ) && (int) $item['t'] >= $from ) {
+				$out[] = $item;
+			}
+		}
+		return $out;
 	}
 
 	/**

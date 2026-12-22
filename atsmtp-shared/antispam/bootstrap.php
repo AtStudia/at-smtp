@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 if ( ! class_exists( __NAMESPACE__ . '\Module', false ) ) {
 	require __DIR__ . '/src/Storage.php';
+	require __DIR__ . '/src/Suspect.php';
 	require __DIR__ . '/src/Checker.php';
 	require __DIR__ . '/src/Adapters.php';
 	require __DIR__ . '/src/Module.php';

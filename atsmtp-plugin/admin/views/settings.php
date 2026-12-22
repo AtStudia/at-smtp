@@ -251,6 +251,33 @@ $atsmtp_yes_no = static function ( $value ) {
 							?>
 						</td>
 					</tr>
+					<?php if ( isset( $atsmtp_as_status['suspect'] ) && is_array( $atsmtp_as_status['suspect'] ) ) : ?>
+						<?php $atsmtp_suspect = $atsmtp_as_status['suspect']; ?>
+						<tr>
+							<td><?php esc_html_e( 'Пометка подозрительных заявок', 'at-smtp' ); ?></td>
+							<td>
+								<?php
+								$atsmtp_signs = array();
+								if ( ! empty( $atsmtp_suspect['hosting'] ) ) {
+									$atsmtp_signs[] = __( 'IP хостинга', 'at-smtp' );
+								}
+								if ( ! empty( $atsmtp_suspect['cross_site_hours'] ) ) {
+									/* translators: %d: hours */
+									$atsmtp_signs[] = sprintf( __( 'тот же IP или телефон на другом сайте за %d ч', 'at-smtp' ), (int) $atsmtp_suspect['cross_site_hours'] );
+								}
+								if ( ! empty( $atsmtp_suspect['repeat_days'] ) ) {
+									/* translators: %d: days */
+									$atsmtp_signs[] = sprintf( __( 'IP отправлял заявки в другие дни за %d дн.', 'at-smtp' ), (int) $atsmtp_suspect['repeat_days'] );
+								}
+								if ( empty( $atsmtp_suspect['enabled'] ) || ! $atsmtp_signs ) {
+									esc_html_e( 'выключена', 'at-smtp' );
+								} else {
+									echo '<code>' . esc_html( (string) $atsmtp_suspect['subject'] ) . '</code> ' . esc_html__( 'в теме письма:', 'at-smtp' ) . ' ' . esc_html( implode( '; ', $atsmtp_signs ) );
+								}
+								?>
+							</td>
+						</tr>
+					<?php endif; ?>
 					<?php if ( is_array( $atsmtp_as_status['last_error'] ) && ! empty( $atsmtp_as_status['last_error']['message'] ) ) : ?>
 						<tr>
 							<td><?php esc_html_e( 'Последний сбой проверки', 'at-smtp' ); ?></td>
@@ -287,7 +314,17 @@ $atsmtp_yes_no = static function ( $value ) {
 										<br><code><?php echo esc_html( (string) $atsmtp_entry['detail'] ); ?></code>
 									<?php endif; ?>
 								</td>
-								<td><?php echo ! empty( $atsmtp_entry['blocked'] ) ? esc_html__( 'заблокировано', 'at-smtp' ) : esc_html__( 'только запись', 'at-smtp' ); ?></td>
+								<td>
+									<?php
+									if ( ! empty( $atsmtp_entry['blocked'] ) ) {
+										esc_html_e( 'заблокировано', 'at-smtp' );
+									} elseif ( 'suspect' === (string) $atsmtp_entry['reason'] ) {
+										esc_html_e( 'письмо помечено', 'at-smtp' );
+									} else {
+										esc_html_e( 'только запись', 'at-smtp' );
+									}
+									?>
+								</td>
 								<td><?php echo esc_html( (string) $atsmtp_entry['excerpt'] ); ?></td>
 							</tr>
 						<?php endforeach; ?>

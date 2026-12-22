@@ -1,0 +1,66 @@
+# Сети хостингов и дата-центров: номер автономной системы (ASN) в начале строки, дальше — название для себя.
+# Заявка с такого IP не блокируется, а приходит с пометкой «[Подозрение на спам]» в теме письма:
+# через VPN на хостинге пишут и настоящие клиенты.
+# Сеть по IP определяется через RIPEstat. Кроме списка, хостингом считается сеть, в названии которой
+# есть hosting, vps, cloud, server, datacenter и т. п.
+# Этот файл заменяется при обновлении модуля. Свои сети добавляйте в lists/hosting-asn.txt
+# рядом с файлом настроек (например, /home/user/atsmtp-shared/lists/hosting-asn.txt).
+# Узнать ASN по IP: https://stat.ripe.net/ или https://ipinfo.io/
+
+# Россия
+9123 Timeweb
+49505 Selectel
+50340 Selectel Москва
+43317 VEESP
+48282 VDSina
+207651 VDSina (Hosting technology)
+216071 VDSina Servers Tech
+39238 OKB Progress
+210644 Aeza
+29182 FirstVDS (JSC IOT)
+197695 REG.RU
+198610 Beget
+35278 Sprinthost
+44094 Webhost
+50113 SuperServers
+44812 IP Server
+51659 Baxet
+49392 Baxet
+59504 Vpsville
+41745 Fortis
+57724 DDoS-Guard
+206728 Media Land
+21100 ITLDC
+
+# Мир
+199524 G-Core Labs
+202422 G-Core Labs
+24940 Hetzner
+213230 Hetzner Cloud
+212317 Hetzner Cloud
+16276 OVH
+14061 DigitalOcean
+16509 Amazon
+14618 Amazon
+396982 Google Cloud
+8075 Microsoft
+31898 Oracle Cloud
+45102 Alibaba Cloud
+132203 Tencent Cloud
+63949 Akamai (Linode)
+20473 Vultr
+51167 Contabo
+12876 Scaleway
+60781 Leaseweb NL
+28753 Leaseweb DE
+9009 M247
+212238 Datacamp (CDN77)
+200019 AlexHost
+62240 Clouvider
+47583 Hostinger
+46606 Unified Layer
+56630 Melbicom
+36352 ColoCrossing
+50867 HostKey
+215730 H2Nexus
+204601 NovoServe

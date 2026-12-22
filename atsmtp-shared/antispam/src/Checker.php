@@ -12,6 +12,8 @@ class Checker {
 	const ERROR_OPTION = 'atsmtp_antispam_error';
 	const CAPTCHA_URL  = 'https://smartcaptcha.cloud.yandex.ru/validate';
 
+	const PHONE_PATTERN = '/\+?\d[\d\s\x{00A0}().\-\x{2010}-\x{2015}\/]{5,}\d/u';
+
 	/** Keys never treated as visitor text. */
 	const SKIP_KEYS = array(
 		'action',
@@ -45,8 +47,14 @@ class Checker {
 	/** @var string[] */
 	private $lists_dirs;
 
+	/** @var Suspect */
+	private $suspect;
+
 	/** @var array<string, mixed>|null */
 	private $verdict = null;
+
+	/** @var string[] Lowercase emails entered by the visitor. */
+	private $emails = array();
 
 	/** @var array<string, string[]> */
 	private $lists = array();
@@ -55,11 +63,13 @@ class Checker {
 	 * @param array<string, mixed> $settings  Normalized settings.
 	 * @param Storage              $storage   Storage.
 	 * @param string[]             $lists_dirs Directories with *.txt lists, merged.
+	 * @param Suspect              $suspect   Signs of suspicious submissions.
 	 */
-	public function __construct( array $settings, Storage $storage, array $lists_dirs ) {
+	public function __construct( array $settings, Storage $storage, array $lists_dirs, Suspect $suspect ) {
 		$this->s          = $settings;
 		$this->storage    = $storage;
 		$this->lists_dirs = $lists_dirs;
+		$this->suspect    = $suspect;
 	}
 
 	/**
@@ -89,9 +99,25 @@ class Checker {
 	}
 
 	/**
+	 * Emails the visitor entered in the checked form, lowercase.
+	 *
+	 * @return string[]
+	 */
+	public function visitor_emails() {
+		return $this->emails;
+	}
+
+	/**
+	 * @return Suspect
+	 */
+	public function suspect() {
+		return $this->suspect;
+	}
+
+	/**
 	 * @param string               $context Form context code.
 	 * @param array<string, mixed> $data    Raw (slashed) request data, usually $_POST.
-	 * @return array{spam: bool, block: bool, reason: string, detail: string, context: string}
+	 * @return array{spam: bool, block: bool, reason: string, detail: string, context: string, suspect: string[]}
 	 */
 	public function check( $context, array $data ) {
 		if ( null !== $this->verdict ) {
@@ -103,6 +129,7 @@ class Checker {
 			'reason'  => '',
 			'detail'  => '',
 			'context' => (string) $context,
+			'suspect' => array(),
 		);
 		if ( is_user_logged_in() ) {
 			$this->verdict = $verdict;
@@ -113,8 +140,12 @@ class Checker {
 		$text = '';
 		$hit  = null;
 		try {
-			$text = $this->text( $data );
-			$hit  = $this->run( (string) $context, $data, $text );
+			$text         = $this->text( $data );
+			$this->emails = self::emails( $text );
+			$hit          = $this->run( (string) $context, $data, $text );
+			if ( ! $hit && $this->suspect->applies( (string) $context ) ) {
+				$verdict['suspect'] = $this->suspect->evaluate( $this->client_ip(), self::phones( $text ), $this->read_list( 'hosting-asn' ) );
+			}
 		} catch ( \Throwable $e ) {
 			update_option(
 				self::ERROR_OPTION,
@@ -131,23 +162,36 @@ class Checker {
 			$verdict['block']  = 'block' === $this->s['mode'];
 			$verdict['reason'] = $hit[0];
 			$verdict['detail'] = isset( $hit[1] ) ? (string) $hit[1] : '';
-			$this->storage->log(
-				array(
-					'time'    => time(),
-					'host'    => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
-					'context' => $verdict['context'],
-					'ip'      => $this->client_ip(),
-					'reason'  => $verdict['reason'],
-					'detail'  => $verdict['detail'],
-					'blocked' => $verdict['block'],
-					'excerpt' => self::cut( $text, 200 ),
-					'agent'   => isset( $_SERVER['HTTP_USER_AGENT'] ) ? self::cut( (string) wp_unslash( $_SERVER['HTTP_USER_AGENT'] ), 150 ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-				)
-			);
+			$this->log( $verdict['context'], $verdict['reason'], $verdict['detail'], $verdict['block'], $text );
+		} elseif ( $verdict['suspect'] ) {
+			$this->log( $verdict['context'], 'suspect', implode( '; ', $verdict['suspect'] ), false, $text );
 		}
 
 		$this->verdict = $verdict;
 		return $verdict;
+	}
+
+	/**
+	 * @param string $context Context.
+	 * @param string $reason  Reason code.
+	 * @param string $detail  Detail.
+	 * @param bool   $blocked Blocked.
+	 * @param string $text    Visitor text.
+	 */
+	private function log( $context, $reason, $detail, $blocked, $text ) {
+		$this->storage->log(
+			array(
+				'time'    => time(),
+				'host'    => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+				'context' => $context,
+				'ip'      => $this->client_ip(),
+				'reason'  => $reason,
+				'detail'  => $detail,
+				'blocked' => $blocked,
+				'excerpt' => self::cut( $text, 200 ),
+				'agent'   => isset( $_SERVER['HTTP_USER_AGENT'] ) ? self::cut( (string) wp_unslash( $_SERVER['HTTP_USER_AGENT'] ), 150 ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			)
+		);
 	}
 
 	/**
@@ -300,7 +344,7 @@ class Checker {
 	 */
 	private function listed_phone( $text ) {
 		$list = $this->read_list( 'blacklist-phone' );
-		if ( ! $list || ! preg_match_all( '/\+?\d[\d\s\x{00A0}().\-\x{2010}-\x{2015}\/]{5,}\d/u', $text, $m ) ) {
+		if ( ! $list || ! preg_match_all( self::PHONE_PATTERN, $text, $m ) ) {
 			return '';
 		}
 		$blocked = array();
@@ -325,6 +369,36 @@ class Checker {
 			}
 		}
 		return '';
+	}
+
+	/**
+	 * Phone numbers from the form, normalized: at least 10 digits, Russian numbers as 7XXXXXXXXXX.
+	 *
+	 * @param string $text Visitor text.
+	 * @return string[]
+	 */
+	private static function phones( $text ) {
+		$phones = array();
+		if ( preg_match_all( self::PHONE_PATTERN, $text, $m ) ) {
+			foreach ( $m[0] as $raw ) {
+				$norm = self::normalize_phone( $raw );
+				if ( strlen( $norm ) >= 10 ) {
+					$phones[] = 10 === strlen( $norm ) ? '7' . $norm : $norm;
+				}
+			}
+		}
+		return array_values( array_unique( $phones ) );
+	}
+
+	/**
+	 * @param string $text Visitor text.
+	 * @return string[]
+	 */
+	private static function emails( $text ) {
+		if ( ! preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $text, $m ) ) {
+			return array();
+		}
+		return array_values( array_unique( array_map( 'strtolower', $m[0] ) ) );
 	}
 
 	/**

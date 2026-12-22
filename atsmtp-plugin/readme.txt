@@ -4,7 +4,7 @@ Tags: smtp, mail, wp_mail, phpmailer, antispam
 Requires at least: 5.8
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 License: GPLv2 or later
 
 Вся почта сайта отправляется через SMTP по единому файлу настроек, который лежит вне папки сайта и общий для всех сайтов хостинга. Общая для всех сайтов защита форм от спама.
@@ -39,8 +39,8 @@ License: GPLv2 or later
 
     /home/user/atsmtp-shared/config.php   — общий файл настроек (секция antispam)
     /home/user/atsmtp-shared/antispam/    — модуль проверки и списки по умолчанию (заменяется при обновлении)
-    /home/user/atsmtp-shared/lists/       — свои списки: stopwords.txt, blacklist-ip.txt, blacklist-email.txt, blacklist-phone.txt
-    /home/user/atsmtp-shared/data/        — общий журнал и счётчики (нужно право записи для всех сайтов)
+    /home/user/atsmtp-shared/lists/       — свои списки: stopwords.txt, blacklist-ip.txt, blacklist-email.txt, blacklist-phone.txt, hosting-asn.txt
+    /home/user/atsmtp-shared/data/        — общий журнал, счётчики и журнал заявок (нужно право записи для всех сайтов)
 
 Защищаются: Elementor Pro, Contact Form 7, WPForms, Quiz And Survey Master, комментарии и отзывы WooCommerce,
 регистрация WooCommerce и WordPress. Прочие формы проверяются в момент отправки письма.
@@ -49,6 +49,11 @@ License: GPLv2 or later
 Проверки: скрытое поле-ловушка, метка формы (JavaScript, время заполнения, действия пользователя),
 чёрные списки IP, email и телефонов, ссылки и BBCode, стоп-слова, текст без кириллицы (по желанию), лимит отправок с IP.
 По желанию — невидимая Yandex SmartCaptcha.
+
+Подозрительные заявки не блокируются, а приходят с пометкой «[Подозрение на спам]» и причиной в теме письма:
+IP из сети хостинга или дата-центра; тот же IP или телефон за последние сутки уже был на другом сайте этого сервера;
+тот же IP отправлял заявки в другие дни за неделю. Письма посетителю (автоответы) не помечаются.
+Настройки — секция suspect в общем файле настроек.
 
 Режимы: log — спам только записывается в журнал; block — блокируется. Начните с log и проверьте журнал
 на странице настроек каждого сайта. Защиту можно выключить на отдельном сайте кнопкой на странице настроек.
@@ -78,6 +83,11 @@ License: GPLv2 or later
 GitHub Actions соберёт архивы и опубликует релиз.
 
 == Changelog ==
+
+= 1.6.0 =
+* Пометка подозрительных заявок: «[Подозрение на спам]» и причина в теме письма, без блокировки.
+  Признаки: IP хостинга (lists/hosting-asn.txt и название сети по RIPEstat), тот же IP или телефон на другом сайте
+  за 24 часа, тот же IP в другие дни за 7 дней. Модуль антиспама 1.4.0.
 
 = 1.5.0 =
 * Чёрный список телефонов: lists/blacklist-phone.txt, номера в виде +79807297156.

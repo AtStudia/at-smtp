@@ -136,14 +136,14 @@ class ATSMTP_Config {
 	}
 
 	/**
-	 * Site override of the antispam section: nested "captcha" and "rate_limit" are merged key by key.
+	 * Site override of the antispam section: nested "captcha", "rate_limit" and "suspect" are merged key by key.
 	 *
 	 * @param array<string, mixed> $base     Shared section.
 	 * @param array<string, mixed> $override Site section.
 	 * @return array<string, mixed>
 	 */
 	private static function merge_antispam( array $base, array $override ) {
-		foreach ( array( 'captcha', 'rate_limit' ) as $key ) {
+		foreach ( array( 'captcha', 'rate_limit', 'suspect' ) as $key ) {
 			if ( isset( $override[ $key ] ) && is_array( $override[ $key ] ) && isset( $base[ $key ] ) && is_array( $base[ $key ] ) ) {
 				$override[ $key ] = array_merge( $base[ $key ], $override[ $key ] );
 			}

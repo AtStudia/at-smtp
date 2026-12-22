@@ -12,7 +12,7 @@ class Module {
 	/** Contract version checked by the AT SMTP plugin. */
 	const API = 1;
 
-	const VERSION = '1.3.0';
+	const VERSION = '1.4.0';
 
 	const FIELD_HP    = 'atsmtp_hp';
 	const FIELD_TOKEN = 'atsmtp_t';
@@ -47,7 +47,12 @@ class Module {
 			)
 		);
 		// Shipped defaults are replaced on module update; own lists live next to the config file and are kept.
-		$this->checker = new Checker( $this->settings, $this->storage, array( $this->dir . '/lists', dirname( $this->dir ) . '/lists' ) );
+		$this->checker = new Checker(
+			$this->settings,
+			$this->storage,
+			array( $this->dir . '/lists', dirname( $this->dir ) . '/lists' ),
+			new Suspect( $this->settings['suspect'], $this->storage )
+		);
 	}
 
 	/**
@@ -110,6 +115,13 @@ class Module {
 				'server_key' => '',
 				'forms'      => array_keys( self::contexts() ),
 			),
+			'suspect'          => array(
+				'enabled'          => true,
+				'subject'          => '[Подозрение на спам]',
+				'hosting'          => true,
+				'cross_site_hours' => 24,
+				'repeat_days'      => 7,
+			),
 		);
 	}
 
@@ -145,6 +157,15 @@ class Module {
 			'forms'      => array_values( array_intersect( (array) $captcha['forms'], array_keys( self::contexts() ) ) ),
 		);
 		$out['captcha']['active'] = $out['captcha']['enabled'] && '' !== $out['captcha']['client_key'] && '' !== $out['captcha']['server_key'];
+
+		$suspect        = is_array( $out['suspect'] ) ? array_merge( $d['suspect'], $out['suspect'] ) : $d['suspect'];
+		$out['suspect'] = array(
+			'enabled'          => (bool) $suspect['enabled'],
+			'subject'          => '' !== trim( (string) $suspect['subject'] ) ? trim( (string) $suspect['subject'] ) : $d['suspect']['subject'],
+			'hosting'          => (bool) $suspect['hosting'],
+			'cross_site_hours' => max( 0, (int) $suspect['cross_site_hours'] ),
+			'repeat_days'      => max( 0, (int) $suspect['repeat_days'] ),
+		);
 
 		return $out;
 	}
@@ -209,6 +230,7 @@ class Module {
 			'captcha'       => $this->settings['captcha']['enabled'],
 			'captcha_ready' => $this->settings['captcha']['active'],
 			'rate_limit'    => $this->settings['rate_limit'],
+			'suspect'       => $this->settings['suspect'],
 			'last_error'    => get_option( Checker::ERROR_OPTION ),
 		);
 	}
@@ -249,6 +271,7 @@ class Module {
 			'rate_limit'      => 'Превышен лимит отправок с IP',
 			'captcha_missing' => 'Капча не пройдена (нет токена)',
 			'captcha_failed'  => 'Капча не пройдена',
+			'suspect'         => 'Подозрение на спам: письмо доставлено с пометкой в теме',
 		);
 		return isset( $labels[ $code ] ) ? $labels[ $code ] : $code;
 	}
