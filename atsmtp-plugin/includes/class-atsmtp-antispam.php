@@ -94,8 +94,17 @@ class ATSMTP_Antispam {
 			if ( ! is_callable( $factory ) ) {
 				throw new RuntimeException( 'bootstrap.php должен возвращать функцию.' );
 			}
+			$settings = $loaded['config']['antispam'];
+			$admin    = ATSMTP_Plugin::settings()['admin_email'];
+			if ( '' !== $admin ) {
+				// The administrator's copy gets the reasons in the subject, other recipients only the mark.
+				$suspect               = isset( $settings['suspect'] ) && is_array( $settings['suspect'] ) ? $settings['suspect'] : array();
+				$details               = isset( $suspect['details_to'] ) ? (array) $suspect['details_to'] : array();
+				$suspect['details_to'] = array_merge( $details, array( $admin ) );
+				$settings['suspect']   = $suspect;
+			}
 			$module = $factory(
-				$loaded['config']['antispam'],
+				$settings,
 				array(
 					'data_dir'       => $paths['data'],
 					'plugin_version' => ATSMTP_VERSION,

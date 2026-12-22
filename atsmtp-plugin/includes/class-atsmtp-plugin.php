@@ -29,6 +29,9 @@ class ATSMTP_Plugin {
 	/** @var string|null */
 	private $original_name = null;
 
+	/** @var bool The administrator's copy is being sent. */
+	private $copying = false;
+
 	/**
 	 * @return self
 	 */
@@ -45,11 +48,14 @@ class ATSMTP_Plugin {
 		add_filter( 'wp_mail_from_name', array( $this, 'filter_from_name' ), PHP_INT_MAX );
 		add_action( 'phpmailer_init', array( $this, 'configure_mailer' ), PHP_INT_MAX );
 		add_action( 'wp_mail_failed', array( $this, 'log_failure' ) );
+		// Before the antispam module marks the subject (priority 999), so the copy gets its own subject.
+		add_filter( 'wp_mail', array( $this, 'copy_to_admin' ), 998 );
 
 		if ( is_admin() ) {
 			add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 			add_action( 'admin_notices', array( $this, 'admin_notices' ) );
 			add_action( 'admin_post_atsmtp_save', array( $this, 'handle_save' ) );
+			add_action( 'admin_post_atsmtp_save_admin', array( $this, 'handle_save_admin' ) );
 			add_action( 'admin_post_atsmtp_test', array( $this, 'handle_test' ) );
 			add_action( 'admin_post_atsmtp_antispam_toggle', array( $this, 'handle_antispam_toggle' ) );
 			add_action( 'admin_post_atsmtp_antispam_clear', array( $this, 'handle_antispam_clear' ) );
@@ -70,6 +76,7 @@ class ATSMTP_Plugin {
 	public static function defaults() {
 		return array(
 			'config_path' => '',
+			'admin_email' => '',
 		);
 	}
 
@@ -83,6 +90,7 @@ class ATSMTP_Plugin {
 		}
 		$out                = array_intersect_key( array_merge( self::defaults(), $saved ), self::defaults() );
 		$out['config_path'] = (string) $out['config_path'];
+		$out['admin_email'] = is_email( (string) $out['admin_email'] ) ? strtolower( (string) $out['admin_email'] ) : '';
 		return $out;
 	}
 
@@ -220,6 +228,50 @@ class ATSMTP_Plugin {
 	}
 
 	/**
+	 * Send a separate copy of every email to the administrator. Skipped when the administrator is already
+	 * a recipient (To, Cc or Bcc) and for the test email.
+	 *
+	 * @param array<string, mixed> $atts wp_mail() arguments.
+	 * @return array<string, mixed>
+	 */
+	public function copy_to_admin( $atts ) {
+		$admin = self::settings()['admin_email'];
+		if ( $this->copying || $this->testing || '' === $admin || ! is_array( $atts ) ) {
+			return $atts;
+		}
+
+		$to      = isset( $atts['to'] ) ? $atts['to'] : '';
+		$list    = is_array( $to ) ? implode( ',', $to ) : (string) $to;
+		$headers = isset( $atts['headers'] ) ? $atts['headers'] : array();
+		$headers = is_array( $headers ) ? $headers : explode( "\n", str_replace( "\r\n", "\n", (string) $headers ) );
+		$copy    = array();
+		foreach ( $headers as $line ) {
+			if ( preg_match( '/^\s*(cc|bcc)\s*:(.*)$/i', (string) $line, $m ) ) {
+				$list .= ',' . $m[2];
+			} elseif ( '' !== trim( (string) $line ) ) {
+				$copy[] = $line;
+			}
+		}
+		if ( preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $list, $m ) && in_array( $admin, array_map( 'strtolower', $m[0] ), true ) ) {
+			return $atts;
+		}
+
+		$this->copying = true;
+		try {
+			wp_mail(
+				$admin,
+				isset( $atts['subject'] ) ? $atts['subject'] : '',
+				isset( $atts['message'] ) ? $atts['message'] : '',
+				$copy,
+				isset( $atts['attachments'] ) ? $atts['attachments'] : array()
+			);
+		} finally {
+			$this->copying = false;
+		}
+		return $atts;
+	}
+
+	/**
 	 * @param \WP_Error $error Error.
 	 */
 	public function log_failure( $error ) {
@@ -302,6 +354,16 @@ class ATSMTP_Plugin {
 		$path = isset( $_POST['config_path'] ) ? sanitize_text_field( wp_unslash( $_POST['config_path'] ) ) : '';
 		self::save_settings( array( 'config_path' => $path ) );
 		$this->redirect( 'saved' );
+	}
+
+	public function handle_save_admin() {
+		$this->verify_request( 'atsmtp_save_admin' );
+		$email = isset( $_POST['admin_email'] ) ? sanitize_email( wp_unslash( $_POST['admin_email'] ) ) : '';
+		if ( '' !== $email && ! is_email( $email ) ) {
+			$this->redirect( 'bad_admin_email' );
+		}
+		self::save_settings( array( 'admin_email' => $email ) );
+		$this->redirect( 'admin_saved' );
 	}
 
 	public function handle_antispam_toggle() {

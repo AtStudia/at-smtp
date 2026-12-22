@@ -26,6 +26,8 @@ $atsmtp_messages = array(
 	'antispam_cleared' => array( 'success', __( 'Журнал спама этого сайта очищен.', 'at-smtp' ) ),
 	'updates_checked'  => array( 'success', __( 'Проверка обновлений выполнена.', 'at-smtp' ) ),
 	'updates_error'    => array( 'error', __( 'Не удалось проверить обновления на GitHub.', 'at-smtp' ) ),
+	'admin_saved'      => array( 'success', __( 'E-mail администратора сохранён.', 'at-smtp' ) ),
+	'bad_admin_email'  => array( 'error', __( 'Укажите корректный e-mail администратора.', 'at-smtp' ) ),
 );
 $atsmtp_config = $loaded['config'];
 $atsmtp_path   = (string) $settings['config_path'];
@@ -119,6 +121,26 @@ $atsmtp_yes_no = static function ( $value ) {
 				</table>
 			<?php endif; ?>
 		<?php endif; ?>
+	</div>
+
+	<div class="atsmtp-card">
+		<h2><?php esc_html_e( 'Копия писем администратору', 'at-smtp' ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="atsmtp_save_admin">
+			<?php wp_nonce_field( 'atsmtp_save_admin' ); ?>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="atsmtp-admin-email"><?php esc_html_e( 'E-mail администратора', 'at-smtp' ); ?></label></th>
+					<td>
+						<input type="email" id="atsmtp-admin-email" name="admin_email" class="regular-text" value="<?php echo esc_attr( (string) $settings['admin_email'] ); ?>" placeholder="admin@example.com">
+						<p class="description">
+							<?php esc_html_e( 'Каждое письмо сайта дублируется на этот адрес отдельным письмом (кроме писем, где адрес уже среди получателей). Если заявка похожа на спам, в теме копии указываются причины, а у остальных получателей — только «[Подозрение на спам]». Пусто — копии не отправляются.', 'at-smtp' ); ?>
+						</p>
+					</td>
+				</tr>
+			</table>
+			<?php submit_button( __( 'Сохранить', 'at-smtp' ) ); ?>
+		</form>
 	</div>
 
 	<div class="atsmtp-card">
