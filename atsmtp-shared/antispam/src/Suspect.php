@@ -119,13 +119,26 @@ class Suspect {
 	}
 
 	/**
-	 * Email subject with the mark and the reasons in front.
+	 * Addresses that get the reasons in the subject; everyone else gets the mark only.
+	 *
+	 * @return string[] Lowercase emails.
+	 */
+	public function details_to() {
+		return $this->s['details_to'];
+	}
+
+	/**
+	 * Email subject with the mark (and, for details_to recipients, the reasons) in front.
 	 *
 	 * @param string[] $reasons Reasons.
 	 * @param string   $subject Original subject.
+	 * @param bool     $details Include the reasons.
 	 * @return string
 	 */
-	public function subject( array $reasons, $subject ) {
+	public function subject( array $reasons, $subject, $details ) {
+		if ( ! $details ) {
+			return '' !== trim( $subject ) ? $this->s['subject'] . ' ' . $subject : $this->s['subject'];
+		}
 		$mark = $this->s['subject'] . ' ' . implode( '; ', $reasons );
 		return '' !== trim( $subject ) ? $mark . ' — ' . $subject : $mark;
 	}

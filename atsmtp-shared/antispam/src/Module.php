@@ -12,7 +12,7 @@ class Module {
 	/** Contract version checked by the AT SMTP plugin. */
 	const API = 1;
 
-	const VERSION = '1.4.0';
+	const VERSION = '1.4.1';
 
 	const FIELD_HP    = 'atsmtp_hp';
 	const FIELD_TOKEN = 'atsmtp_t';
@@ -118,6 +118,7 @@ class Module {
 			'suspect'          => array(
 				'enabled'          => true,
 				'subject'          => '[Подозрение на спам]',
+				'details_to'       => array(),
 				'hosting'          => true,
 				'cross_site_hours' => 24,
 				'repeat_days'      => 7,
@@ -158,10 +159,13 @@ class Module {
 		);
 		$out['captcha']['active'] = $out['captcha']['enabled'] && '' !== $out['captcha']['client_key'] && '' !== $out['captcha']['server_key'];
 
-		$suspect        = is_array( $out['suspect'] ) ? array_merge( $d['suspect'], $out['suspect'] ) : $d['suspect'];
+		$suspect = is_array( $out['suspect'] ) ? array_merge( $d['suspect'], $out['suspect'] ) : $d['suspect'];
+		$details = is_array( $suspect['details_to'] ) ? implode( ',', $suspect['details_to'] ) : (string) $suspect['details_to'];
+		preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $details, $m );
 		$out['suspect'] = array(
 			'enabled'          => (bool) $suspect['enabled'],
 			'subject'          => '' !== trim( (string) $suspect['subject'] ) ? trim( (string) $suspect['subject'] ) : $d['suspect']['subject'],
+			'details_to'       => array_values( array_unique( array_map( 'strtolower', $m[0] ) ) ),
 			'hosting'          => (bool) $suspect['hosting'],
 			'cross_site_hours' => max( 0, (int) $suspect['cross_site_hours'] ),
 			'repeat_days'      => max( 0, (int) $suspect['repeat_days'] ),

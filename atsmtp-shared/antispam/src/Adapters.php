@@ -182,6 +182,8 @@ class Adapters {
 
 	/**
 	 * Prefix the subject of a suspicious submission's email. Emails to the visitor are left as is.
+	 * details_to recipients get the reasons; when they share the email with others (To or Cc),
+	 * they are taken out of it and get a separate copy.
 	 * Runs before pre_wp_mail, so forms without an adapter are checked here first.
 	 *
 	 * @param array<string, mixed> $atts wp_mail() arguments.
@@ -198,13 +200,84 @@ class Adapters {
 
 		$to = isset( $atts['to'] ) ? $atts['to'] : '';
 		$to = is_array( $to ) ? implode( ',', $to ) : (string) $to;
-		if ( preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $to, $m )
-			&& array_intersect( array_map( 'strtolower', $m[0] ), $this->checker->visitor_emails() )
-		) {
+		if ( array_intersect( self::emails( $to ), $this->checker->visitor_emails() ) ) {
 			return $atts;
 		}
+		$headers = isset( $atts['headers'] ) ? $atts['headers'] : array();
+		$headers = is_array( $headers ) ? $headers : explode( "\n", str_replace( "\r\n", "\n", (string) $headers ) );
 
-		$atts['subject'] = $this->checker->suspect()->subject( $verdict['suspect'], isset( $atts['subject'] ) ? (string) $atts['subject'] : '' );
+		$all = self::emails( $to );
+		foreach ( $headers as $line ) {
+			if ( preg_match( '/^\s*(cc|bcc)\s*:(.*)$/i', (string) $line, $h ) ) {
+				$all = array_merge( $all, self::emails( $h[2] ) );
+			}
+		}
+
+		$suspect = $this->checker->suspect();
+		$subject = isset( $atts['subject'] ) ? (string) $atts['subject'] : '';
+		$admins  = array_values( array_intersect( array_unique( $all ), $suspect->details_to() ) );
+		$others  = array_diff( $all, $suspect->details_to() );
+
+		if ( $admins && ! $others ) {
+			$atts['subject'] = $suspect->subject( $verdict['suspect'], $subject, true );
+			return $atts;
+		}
+		if ( $admins ) {
+			$copy_headers = array();
+			foreach ( $headers as $i => $line ) {
+				if ( preg_match( '/^\s*(cc|bcc)\s*:(.*)$/i', (string) $line, $h ) ) {
+					$kept          = self::without( $h[2], $admins );
+					$headers[ $i ] = '' !== $kept ? $h[1] . ': ' . $kept : '';
+				} elseif ( '' !== trim( (string) $line ) ) {
+					$copy_headers[] = $line;
+				}
+			}
+			wp_mail(
+				implode( ',', $admins ),
+				$subject,
+				isset( $atts['message'] ) ? $atts['message'] : '',
+				$copy_headers,
+				isset( $atts['attachments'] ) ? $atts['attachments'] : array()
+			);
+			$atts['to'] = self::without( $to, $admins );
+			if ( '' === $atts['to'] ) {
+				$cc = array();
+				foreach ( $headers as $i => $line ) {
+					if ( preg_match( '/^\s*cc\s*:(.*)$/i', (string) $line, $h ) ) {
+						$cc[]          = trim( $h[1] );
+						$headers[ $i ] = '';
+					}
+				}
+				$atts['to'] = implode( ', ', $cc );
+			}
+			$atts['headers'] = array_values( array_filter( array_map( 'strval', $headers ), 'strlen' ) );
+		}
+		$atts['subject'] = $suspect->subject( $verdict['suspect'], $subject, false );
 		return $atts;
+	}
+
+	/**
+	 * @param string $list Address list.
+	 * @return string[] Lowercase emails.
+	 */
+	private static function emails( $list ) {
+		return preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', (string) $list, $m ) ? array_map( 'strtolower', $m[0] ) : array();
+	}
+
+	/**
+	 * Comma-separated address list without the given emails.
+	 *
+	 * @param string   $list   Address list.
+	 * @param string[] $remove Lowercase emails.
+	 * @return string
+	 */
+	private static function without( $list, array $remove ) {
+		$kept = array();
+		foreach ( explode( ',', (string) $list ) as $item ) {
+			if ( '' !== trim( $item ) && ! array_intersect( self::emails( $item ), $remove ) ) {
+				$kept[] = trim( $item );
+			}
+		}
+		return implode( ', ', $kept );
 	}
 }

@@ -273,6 +273,9 @@ $atsmtp_yes_no = static function ( $value ) {
 									esc_html_e( 'выключена', 'at-smtp' );
 								} else {
 									echo '<code>' . esc_html( (string) $atsmtp_suspect['subject'] ) . '</code> ' . esc_html__( 'в теме письма:', 'at-smtp' ) . ' ' . esc_html( implode( '; ', $atsmtp_signs ) );
+									if ( ! empty( $atsmtp_suspect['details_to'] ) ) {
+										echo '<br>' . esc_html__( 'Причины в теме получает:', 'at-smtp' ) . ' ' . esc_html( implode( ', ', (array) $atsmtp_suspect['details_to'] ) );
+									}
 								}
 								?>
 							</td>
