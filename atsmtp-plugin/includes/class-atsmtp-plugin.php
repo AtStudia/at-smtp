@@ -263,7 +263,8 @@ class ATSMTP_Plugin {
 				isset( $atts['subject'] ) ? $atts['subject'] : '',
 				isset( $atts['message'] ) ? $atts['message'] : '',
 				$copy,
-				isset( $atts['attachments'] ) ? $atts['attachments'] : array()
+				isset( $atts['attachments'] ) ? $atts['attachments'] : array(),
+				isset( $atts['embeds'] ) ? $atts['embeds'] : array()
 			);
 		} finally {
 			$this->copying = false;
